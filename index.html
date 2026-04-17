@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mohr's Circle — Interactive Stress Analysis</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #232734;
+    --border: #2e3347;
+    --text: #e2e4ed;
+    --text-dim: #8b8fa7;
+    --accent: #6c8cff;
+    --accent-glow: rgba(108, 140, 255, 0.25);
+    --red: #ff6b7a;
+    --red-glow: rgba(255, 107, 122, 0.25);
+    --green: #5ef0a8;
+    --green-glow: rgba(94, 240, 168, 0.2);
+    --orange: #ffb06c;
+    --purple: #b88cff;
+    --cyan: #6ce8ff;
+    --radius: 12px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    padding: 24px 40px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(108,140,255,0.06) 0%, transparent 100%);
+  }
+  header .logo {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--purple));
+    display: grid; place-items: center;
+    font-weight: 700; font-size: 18px; color: #fff;
+  }
+  header h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+  header .subtitle { font-size: 13px; color: var(--text-dim); margin-left: auto; }
+
+  /* ── Layout ── */
+  .app {
+    display: grid;
+    grid-template-columns: 340px 1fr 320px;
+    gap: 0;
+    height: calc(100vh - 81px);
+  }
+
+  /* ── Panels ── */
+  .panel {
+    padding: 24px;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+  }
+  .panel:last-child { border-right: none; border-left: 1px solid var(--border); }
+  .panel-title {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 1.2px; color: var(--text-dim); margin-bottom: 20px;
+  }
+
+  /* ── Input Controls ── */
+  .input-group { margin-bottom: 20px; }
+  .input-group label {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 500; margin-bottom: 8px; color: var(--text);
+  }
+  .input-group label .unit { color: var(--text-dim); font-size: 11px; font-weight: 400; }
+  .input-group input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 6px;
+    background: var(--surface2); border-radius: 3px; outline: none;
+  }
+  .input-group input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px;
+    border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 10px var(--accent-glow);
+    cursor: pointer; border: 2px solid var(--bg);
+  }
+  .input-group .value-display {
+    font-family: 'JetBrains Mono', monospace; font-size: 13px;
+    color: var(--accent); margin-top: 6px; text-align: right;
+  }
+  .input-group input[type="number"] {
+    width: 100%; padding: 10px 12px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-size: 14px;
+    font-family: 'JetBrains Mono', monospace;
+    outline: none; transition: border-color 0.2s;
+  }
+  .input-group input[type="number"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .slider-row {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .slider-row input[type="range"] { flex: 1; }
+  .slider-row .val {
+    font-family: 'JetBrains Mono', monospace; font-size: 13px;
+    color: var(--accent); min-width: 65px; text-align: right;
+  }
+
+  /* ── Divider ── */
+  .divider {
+    height: 1px; background: var(--border); margin: 24px 0;
+  }
+
+  /* ── Stress Element Preview ── */
+  .element-preview {
+    width: 100%; aspect-ratio: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ── Canvas Area ── */
+  .canvas-wrap {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--surface);
+    position: relative;
+  }
+  canvas { display: block; }
+
+  /* ── Results Cards ── */
+  .result-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px; margin-bottom: 12px;
+    transition: border-color 0.2s;
+  }
+  .result-card:hover { border-color: var(--accent); }
+  .result-card .rc-label {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 1px; color: var(--text-dim); margin-bottom: 8px;
+  }
+  .result-card .rc-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px; font-weight: 600;
+  }
+  .result-card .rc-sub {
+    font-size: 12px; color: var(--text-dim); margin-top: 4px;
+  }
+  .rc-value.positive { color: var(--red); }
+  .rc-value.negative { color: var(--cyan); }
+  .rc-value.shear { color: var(--orange); }
+  .rc-value.angle { color: var(--purple); }
+
+  /* ── Angle Display ── */
+  .angle-section { margin-top: 12px; }
+  .angle-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .angle-row:last-child { border-bottom: none; }
+  .angle-row .a-label { color: var(--text-dim); }
+  .angle-row .a-val {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--purple); font-weight: 500;
+  }
+
+  /* ── Info Tooltip ── */
+  .info-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; color: var(--text-dim);
+    background: var(--surface2); padding: 4px 10px;
+    border-radius: 20px; border: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+
+  /* ── Theta Slider ── */
+  .theta-section {
+    background: linear-gradient(135deg, rgba(184,140,255,0.08), rgba(108,140,255,0.08));
+    border: 1px solid rgba(184,140,255,0.2);
+    border-radius: var(--radius); padding: 16px; margin-bottom: 20px;
+  }
+  .theta-section label { color: var(--purple); }
+  .theta-section input[type="range"]::-webkit-slider-thumb {
+    background: var(--purple);
+    box-shadow: 0 0 10px rgba(184,140,255,0.4);
+  }
+
+  /* ── Convention Toggle ── */
+  .toggle-row {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 20px; font-size: 13px;
+  }
+  .toggle {
+    width: 42px; height: 24px; border-radius: 12px;
+    background: var(--surface2); border: 1px solid var(--border);
+    position: relative; cursor: pointer; transition: 0.2s;
+  }
+  .toggle.active { background: var(--accent); border-color: var(--accent); }
+  .toggle::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #fff; transition: 0.2s;
+  }
+  .toggle.active::after { left: 20px; }
+
+  /* ── Preset Buttons ── */
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .preset-btn {
+    padding: 6px 14px; border-radius: 8px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text-dim); font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: 0.2s;
+  }
+  .preset-btn:hover {
+    border-color: var(--accent); color: var(--text);
+    background: rgba(108,140,255,0.1);
+  }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── Responsive ── */
+  @media (max-width: 1100px) {
+    .app { grid-template-columns: 1fr; height: auto; }
+    .panel { border-right: none !important; border-left: none !important; border-bottom: 1px solid var(--border); }
+    .canvas-wrap { min-height: 500px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">M</div>
+  <h1>Mohr's Circle</h1>
+  <span class="subtitle">Interactive Stress Analysis Tool</span>
+</header>
+
+<div class="app">
+  <!-- ── Left Panel: Inputs ── -->
+  <div class="panel" id="input-panel">
+    <div class="panel-title">Stress State Input</div>
+
+    <div class="presets">
+      <button class="preset-btn" onclick="applyPreset('uniaxial')">Uniaxial</button>
+      <button class="preset-btn" onclick="applyPreset('biaxial')">Biaxial</button>
+      <button class="preset-btn" onclick="applyPreset('pureShear')">Pure Shear</button>
+      <button class="preset-btn" onclick="applyPreset('hydrostatic')">Hydrostatic</button>
+      <button class="preset-btn" onclick="applyPreset('general')">General</button>
+    </div>
+
+    <div class="input-group">
+      <label>Normal Stress &sigma;<sub>x</sub> <span class="unit">MPa</span></label>
+      <div class="slider-row">
+        <input type="range" id="sigma_x" min="-200" max="200" value="80" step="1">
+        <span class="val" id="sigma_x_val">80</span>
+      </div>
+    </div>
+
+    <div class="input-group">
+      <label>Normal Stress &sigma;<sub>y</sub> <span class="unit">MPa</span></label>
+      <div class="slider-row">
+        <input type="range" id="sigma_y" min="-200" max="200" value="-40" step="1">
+        <span class="val" id="sigma_y_val">-40</span>
+      </div>
+    </div>
+
+    <div class="input-group">
+      <label>Shear Stress &tau;<sub>xy</sub> <span class="unit">MPa</span></label>
+      <div class="slider-row">
+        <input type="range" id="tau_xy" min="-200" max="200" value="30" step="1">
+        <span class="val" id="tau_xy_val">30</span>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="theta-section">
+      <div class="input-group" style="margin-bottom:0">
+        <label>Rotation Angle &theta; <span class="unit">degrees</span></label>
+        <div class="slider-row">
+          <input type="range" id="theta" min="-90" max="90" value="0" step="0.5">
+          <span class="val" id="theta_val" style="color:var(--purple)">0.0&deg;</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle" id="conventionToggle" onclick="toggleConvention()"></div>
+      <span>Engineering convention (CW shear +)</span>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="panel-title">Stress Element</div>
+    <canvas id="elementCanvas" width="280" height="280" style="width:100%;border-radius:var(--radius);background:var(--surface2);border:1px solid var(--border);"></canvas>
+  </div>
+
+  <!-- ── Center: Mohr's Circle Canvas ── -->
+  <div class="panel canvas-wrap">
+    <canvas id="mohrCanvas"></canvas>
+  </div>
+
+  <!-- ── Right Panel: Results ── -->
+  <div class="panel" id="results-panel">
+    <div class="panel-title">Principal Stresses</div>
+
+    <div class="result-card">
+      <div class="rc-label">Maximum Principal Stress &sigma;<sub>1</sub></div>
+      <div class="rc-value positive" id="sigma1">—</div>
+      <div class="rc-sub">Tension (positive)</div>
+    </div>
+
+    <div class="result-card">
+      <div class="rc-label">Minimum Principal Stress &sigma;<sub>2</sub></div>
+      <div class="rc-value negative" id="sigma2">—</div>
+      <div class="rc-sub">Compression (negative)</div>
+    </div>
+
+    <div class="result-card">
+      <div class="rc-label">Maximum Shear Stress &tau;<sub>max</sub></div>
+      <div class="rc-value shear" id="tauMax">—</div>
+      <div class="rc-sub">Radius of Mohr's Circle</div>
+    </div>
+
+    <div class="result-card">
+      <div class="rc-label">Average Normal Stress &sigma;<sub>avg</sub></div>
+      <div class="rc-value" id="sigmaAvg" style="color:var(--green)">—</div>
+      <div class="rc-sub">Center of Mohr's Circle</div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="panel-title">Principal Angles</div>
+
+    <div class="angle-section">
+      <div class="angle-row">
+        <span class="a-label">&theta;<sub>p1</sub> (to &sigma;<sub>1</sub>)</span>
+        <span class="a-val" id="thetaP1">—</span>
+      </div>
+      <div class="angle-row">
+        <span class="a-label">&theta;<sub>p2</sub> (to &sigma;<sub>2</sub>)</span>
+        <span class="a-val" id="thetaP2">—</span>
+      </div>
+      <div class="angle-row">
+        <span class="a-label">&theta;<sub>s</sub> (to &tau;<sub>max</sub>)</span>
+        <span class="a-val" id="thetaS">—</span>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="panel-title">Transformed Stresses at &theta;</div>
+
+    <div class="result-card">
+      <div class="rc-label">Normal Stress &sigma;<sub>x'</sub></div>
+      <div class="rc-value" id="sigmaXp" style="color:var(--accent)">—</div>
+    </div>
+    <div class="result-card">
+      <div class="rc-label">Normal Stress &sigma;<sub>y'</sub></div>
+      <div class="rc-value" id="sigmaYp" style="color:var(--accent)">—</div>
+    </div>
+    <div class="result-card">
+      <div class="rc-label">Shear Stress &tau;<sub>x'y'</sub></div>
+      <div class="rc-value shear" id="tauXYp">—</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── State ───
+let engineeringConvention = false; // false = math (CCW+), true = engineering (CW+)
+
+const sliders = {
+  sigma_x: document.getElementById('sigma_x'),
+  sigma_y: document.getElementById('sigma_y'),
+  tau_xy:  document.getElementById('tau_xy'),
+  theta:   document.getElementById('theta'),
+};
+const vals = {
+  sigma_x: document.getElementById('sigma_x_val'),
+  sigma_y: document.getElementById('sigma_y_val'),
+  tau_xy:  document.getElementById('tau_xy_val'),
+  theta:   document.getElementById('theta_val'),
+};
+
+const mohrCanvas  = document.getElementById('mohrCanvas');
+const elemCanvas  = document.getElementById('elementCanvas');
+const mohrCtx     = mohrCanvas.getContext('2d');
+const elemCtx     = elemCanvas.getContext('2d');
+
+// ─── Presets ───
+const presets = {
+  uniaxial:     { sx: 100, sy: 0,    txy: 0   },
+  biaxial:      { sx: 120, sy: -60,  txy: 0   },
+  pureShear:    { sx: 0,   sy: 0,    txy: 80  },
+  hydrostatic:  { sx: 100, sy: 100,  txy: 0   },
+  general:      { sx: 80,  sy: -40,  txy: 30  },
+};
+
+function applyPreset(name) {
+  const p = presets[name];
+  sliders.sigma_x.value = p.sx;
+  sliders.sigma_y.value = p.sy;
+  sliders.tau_xy.value  = p.txy;
+  sliders.theta.value   = 0;
+  update();
+}
+
+function toggleConvention() {
+  engineeringConvention = !engineeringConvention;
+  document.getElementById('conventionToggle').classList.toggle('active', engineeringConvention);
+  update();
+}
+
+// ─── Calculation ───
+function calc() {
+  const sx  = +sliders.sigma_x.value;
+  const sy  = +sliders.sigma_y.value;
+  const txy = +sliders.tau_xy.value;
+  const th  = +sliders.theta.value * Math.PI / 180;
+
+  const avg = (sx + sy) / 2;
+  const R   = Math.sqrt(((sx - sy) / 2) ** 2 + txy ** 2);
+  const s1  = avg + R;
+  const s2  = avg - R;
+  const tMax = R;
+
+  // Principal angles
+  const thetaP1 = 0.5 * Math.atan2(2 * txy, sx - sy) * 180 / Math.PI;
+  const thetaP2 = thetaP1 + (thetaP1 > 0 ? -90 : 90);
+  const thetaS  = thetaP1 - 45;
+
+  // Transformed stresses
+  const sxp  = avg + ((sx - sy) / 2) * Math.cos(2 * th) + txy * Math.sin(2 * th);
+  const syp  = avg - ((sx - sy) / 2) * Math.cos(2 * th) - txy * Math.sin(2 * th);
+  const txyp = -((sx - sy) / 2) * Math.sin(2 * th) + txy * Math.cos(2 * th);
+
+  return { sx, sy, txy, avg, R, s1, s2, tMax, thetaP1, thetaP2, thetaS, sxp, syp, txyp, theta: +sliders.theta.value };
+}
+
+function fmt(v) { return (v >= 0 ? '+' : '') + v.toFixed(1) + ' MPa'; }
+function fmtAngle(v) { return v.toFixed(1) + '\u00b0'; }
+
+// ─── Update ───
+function update() {
+  vals.sigma_x.textContent = sliders.sigma_x.value;
+  vals.sigma_y.textContent = sliders.sigma_y.value;
+  vals.tau_xy.textContent  = sliders.tau_xy.value;
+  vals.theta.textContent   = (+sliders.theta.value).toFixed(1) + '\u00b0';
+
+  const d = calc();
+
+  document.getElementById('sigma1').textContent   = fmt(d.s1);
+  document.getElementById('sigma2').textContent   = fmt(d.s2);
+  document.getElementById('tauMax').textContent   = '\u00b1' + d.tMax.toFixed(1) + ' MPa';
+  document.getElementById('sigmaAvg').textContent = fmt(d.avg);
+  document.getElementById('thetaP1').textContent  = fmtAngle(d.thetaP1);
+  document.getElementById('thetaP2').textContent  = fmtAngle(d.thetaP2);
+  document.getElementById('thetaS').textContent   = fmtAngle(d.thetaS);
+  document.getElementById('sigmaXp').textContent  = fmt(d.sxp);
+  document.getElementById('sigmaYp').textContent  = fmt(d.syp);
+  document.getElementById('tauXYp').textContent   = fmt(d.txyp);
+
+  // Color coding
+  document.getElementById('sigma1').className = 'rc-value ' + (d.s1 >= 0 ? 'positive' : 'negative');
+  document.getElementById('sigma2').className = 'rc-value ' + (d.s2 >= 0 ? 'positive' : 'negative');
+
+  drawMohr(d);
+  drawElement(d);
+}
+
+// ─── Draw Mohr's Circle ───
+function drawMohr(d) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = mohrCanvas.parentElement.getBoundingClientRect();
+  const W = rect.width;
+  const H = rect.height;
+  mohrCanvas.width  = W * dpr;
+  mohrCanvas.height = H * dpr;
+  mohrCanvas.style.width  = W + 'px';
+  mohrCanvas.style.height = H + 'px';
+  const ctx = mohrCtx;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const pad = 60;
+  const maxExtent = Math.max(Math.abs(d.s1), Math.abs(d.s2), d.R, 50) * 1.3;
+  const scale = Math.min((W - 2 * pad) / (2 * maxExtent), (H - 2 * pad) / (2 * maxExtent));
+  const cx = W / 2;
+  const cy = H / 2;
+
+  function toScreen(sigma, tau) {
+    const sign = engineeringConvention ? -1 : 1;
+    return [cx + (sigma - d.avg) * scale + d.avg * scale * 0, cy - sign * tau * scale];
+  }
+  // Use center-relative then offset
+  function toScreenAbs(sigma, tau) {
+    const sign = engineeringConvention ? -1 : 1;
+    return [cx + (sigma - d.avg) * scale, cy - sign * tau * scale];
+  }
+  // Pixel pos of center
+  const centerX = cx;
+  const centerY = cy;
+  const Rpx = d.R * scale;
+
+  // ── Grid ──
+  ctx.strokeStyle = 'rgba(46,51,71,0.6)';
+  ctx.lineWidth = 1;
+  const gridStep = niceStep(maxExtent * 2);
+  const gridStart = -Math.ceil(maxExtent / gridStep) * gridStep;
+  for (let v = gridStart; v <= maxExtent * 2; v += gridStep) {
+    // vertical grid lines (sigma axis)
+    const gx = centerX + v * scale;
+    if (gx > pad && gx < W - pad) {
+      ctx.beginPath(); ctx.moveTo(gx, pad); ctx.lineTo(gx, H - pad); ctx.stroke();
+    }
+    // horizontal grid lines (tau axis)
+    const gy = centerY - v * scale;
+    if (gy > pad && gy < H - pad) {
+      ctx.beginPath(); ctx.moveTo(pad, gy); ctx.lineTo(W - pad, gy); ctx.stroke();
+    }
+  }
+
+  // ── Axes ──
+  ctx.strokeStyle = 'rgba(226,228,237,0.2)';
+  ctx.lineWidth = 1.5;
+  // sigma axis
+  ctx.beginPath(); ctx.moveTo(pad, centerY); ctx.lineTo(W - pad, centerY); ctx.stroke();
+  // tau axis
+  ctx.beginPath(); ctx.moveTo(centerX, pad); ctx.lineTo(centerX, H - pad); ctx.stroke();
+
+  // Axis labels
+  ctx.fillStyle = 'rgba(226,228,237,0.5)';
+  ctx.font = '13px Inter';
+  ctx.textAlign = 'right';
+  ctx.fillText('\u03c3 (MPa)', W - pad + 5, centerY - 8);
+  ctx.textAlign = 'center';
+  const tauLabel = engineeringConvention ? '\u03c4 (CW+)' : '\u03c4 (CCW+)';
+  ctx.fillText(tauLabel, centerX + 40, pad - 8);
+
+  // Grid labels
+  ctx.font = '10px JetBrains Mono';
+  ctx.fillStyle = 'rgba(139,143,167,0.6)';
+  ctx.textAlign = 'center';
+  for (let v = gridStart; v <= maxExtent * 2; v += gridStep) {
+    if (Math.abs(v) < 0.1) continue;
+    const gx = centerX + v * scale;
+    if (gx > pad + 20 && gx < W - pad - 20) {
+      ctx.fillText(v.toFixed(0), gx, centerY + 18);
+    }
+    const gy = centerY - v * scale;
+    if (gy > pad + 10 && gy < H - pad - 10) {
+      ctx.textAlign = 'right';
+      ctx.fillText(v.toFixed(0), centerX - 8, gy + 4);
+      ctx.textAlign = 'center';
+    }
+  }
+
+  // ── Circle ──
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, Rpx, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(108,140,255,0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // glow
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, Rpx, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(108,140,255,0.08)';
+  ctx.lineWidth = 12;
+  ctx.stroke();
+  // fill
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, Rpx, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(108,140,255,0.04)';
+  ctx.fill();
+
+  // ── Center point ──
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, 4, 0, Math.PI * 2);
+  ctx.fillStyle = var_green();
+  ctx.fill();
+
+  // ── Point X (sigma_x, tau_xy) ──
+  const tauSign = engineeringConvention ? -1 : 1;
+  const [px, py] = toScreenAbs(d.sx - d.avg, d.txy);
+  const pxX = centerX + (d.sx - d.avg) * scale;
+  const pxY = centerY - tauSign * d.txy * scale;
+
+  // ── Point Y (sigma_y, -tau_xy) ──
+  const pyX = centerX + (d.sy - d.avg) * scale;
+  const pyY = centerY + tauSign * d.txy * scale;
+
+  // ── Line X-Y ──
+  ctx.beginPath();
+  ctx.moveTo(pxX, pxY);
+  ctx.lineTo(pyX, pyY);
+  ctx.strokeStyle = 'rgba(226,228,237,0.15)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // ── Rotated point (theta) ──
+  const angle0 = Math.atan2(tauSign * d.txy, d.sx - d.avg);
+  const rotAngle = angle0 - 2 * d.theta * Math.PI / 180;
+  const rpX = centerX + Rpx * Math.cos(rotAngle);
+  const rpY = centerY - Rpx * Math.sin(rotAngle);
+  const rpX2 = centerX - Rpx * Math.cos(rotAngle);
+  const rpY2 = centerY + Rpx * Math.sin(rotAngle);
+
+  // line through rotated points
+  ctx.beginPath();
+  ctx.moveTo(rpX, rpY);
+  ctx.lineTo(rpX2, rpY2);
+  ctx.strokeStyle = 'rgba(184,140,255,0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 3]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // ── Arc for angle ──
+  if (Math.abs(d.theta) > 0.5) {
+    const arcR = Math.min(Rpx * 0.35, 40);
+    ctx.beginPath();
+    const startA = angle0;
+    const endA = rotAngle;
+    ctx.arc(centerX, centerY, arcR, -startA, -endA, d.theta > 0);
+    ctx.strokeStyle = 'rgba(184,140,255,0.6)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // angle label
+    const midA = (startA + rotAngle) / 2;
+    ctx.fillStyle = 'rgba(184,140,255,0.9)';
+    ctx.font = '12px JetBrains Mono';
+    ctx.textAlign = 'center';
+    ctx.fillText('2\u03b8=' + (2 * d.theta).toFixed(0) + '\u00b0',
+      centerX + (arcR + 18) * Math.cos(midA),
+      centerY - (arcR + 18) * Math.sin(midA) + 4
+    );
+  }
+
+  // ── Principal stress points ──
+  const ps1X = centerX + Rpx;
+  const ps1Y = centerY;
+  const ps2X = centerX - Rpx;
+  const ps2Y = centerY;
+
+  // sigma1 point
+  drawPoint(ctx, ps1X, ps1Y, 6, '#ff6b7a', 'rgba(255,107,122,0.3)');
+  ctx.fillStyle = '#ff6b7a';
+  ctx.font = '600 12px Inter';
+  ctx.textAlign = 'left';
+  ctx.fillText('\u03c3\u2081 = ' + d.s1.toFixed(1), ps1X + 12, ps1Y - 10);
+
+  // sigma2 point
+  drawPoint(ctx, ps2X, ps2Y, 6, '#6ce8ff', 'rgba(108,232,255,0.3)');
+  ctx.fillStyle = '#6ce8ff';
+  ctx.textAlign = 'right';
+  ctx.fillText('\u03c3\u2082 = ' + d.s2.toFixed(1), ps2X - 12, ps2Y - 10);
+
+  // tau_max points
+  const tmY1 = centerY - Rpx;
+  const tmY2 = centerY + Rpx;
+  drawPoint(ctx, centerX, tmY1, 5, '#ffb06c', 'rgba(255,176,108,0.3)');
+  drawPoint(ctx, centerX, tmY2, 5, '#ffb06c', 'rgba(255,176,108,0.3)');
+  ctx.fillStyle = '#ffb06c';
+  ctx.textAlign = 'center';
+  ctx.fillText('\u03c4max = ' + d.tMax.toFixed(1), centerX, tmY1 - 12);
+
+  // ── Point X ──
+  drawPoint(ctx, pxX, pxY, 7, '#6c8cff', 'rgba(108,140,255,0.35)');
+  ctx.fillStyle = '#6c8cff';
+  ctx.font = '600 12px Inter';
+  ctx.textAlign = pxX > centerX ? 'left' : 'right';
+  const xOff = pxX > centerX ? 14 : -14;
+  ctx.fillText('X (\u03c3x, \u03c4xy)', pxX + xOff, pxY + (pxY < centerY ? -12 : 18));
+
+  // ── Point Y ──
+  drawPoint(ctx, pyX, pyY, 7, '#5ef0a8', 'rgba(94,240,168,0.3)');
+  ctx.fillStyle = '#5ef0a8';
+  ctx.textAlign = pyX > centerX ? 'left' : 'right';
+  const yOff = pyX > centerX ? 14 : -14;
+  ctx.fillText('Y (\u03c3y, -\u03c4xy)', pyX + yOff, pyY + (pyY < centerY ? -12 : 18));
+
+  // ── Rotated point X' ──
+  if (Math.abs(d.theta) > 0.5) {
+    drawPoint(ctx, rpX, rpY, 6, '#b88cff', 'rgba(184,140,255,0.35)');
+    ctx.fillStyle = '#b88cff';
+    ctx.font = '600 11px Inter';
+    ctx.textAlign = rpX > centerX ? 'left' : 'right';
+    const rpOff = rpX > centerX ? 12 : -12;
+    ctx.fillText("X'", rpX + rpOff, rpY + (rpY < centerY ? -10 : 16));
+
+    drawPoint(ctx, rpX2, rpY2, 6, '#b88cff', 'rgba(184,140,255,0.35)');
+    ctx.textAlign = rpX2 > centerX ? 'left' : 'right';
+    const rp2Off = rpX2 > centerX ? 12 : -12;
+    ctx.fillText("Y'", rpX2 + rp2Off, rpY2 + (rpY2 < centerY ? -10 : 16));
+  }
+}
+
+function drawPoint(ctx, x, y, r, fill, glow) {
+  ctx.beginPath(); ctx.arc(x, y, r + 4, 0, Math.PI * 2);
+  ctx.fillStyle = glow; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = fill; ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1; ctx.stroke();
+}
+
+function var_green() { return '#5ef0a8'; }
+
+function niceStep(range) {
+  const rough = range / 8;
+  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+  const norm = rough / mag;
+  if (norm < 1.5) return mag;
+  if (norm < 3.5) return 2 * mag;
+  if (norm < 7.5) return 5 * mag;
+  return 10 * mag;
+}
+
+// ─── Draw Stress Element ───
+function drawElement(d) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = 280, H = 280;
+  elemCanvas.width  = W * dpr;
+  elemCanvas.height = H * dpr;
+  elemCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const ctx = elemCtx;
+  ctx.clearRect(0, 0, W, H);
+
+  const cx = W / 2, cy = H / 2;
+  const sz = 70;
+  const th = d.theta * Math.PI / 180;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // ── Reference element (faded) ──
+  ctx.save();
+  ctx.strokeStyle = 'rgba(226,228,237,0.08)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.strokeRect(-sz, -sz, sz * 2, sz * 2);
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // ── Rotated element ──
+  ctx.save();
+  ctx.rotate(-th);
+  ctx.strokeStyle = 'rgba(108,140,255,0.4)';
+  ctx.lineWidth = 2;
+  ctx.fillStyle = 'rgba(108,140,255,0.05)';
+  ctx.fillRect(-sz, -sz, sz * 2, sz * 2);
+  ctx.strokeRect(-sz, -sz, sz * 2, sz * 2);
+
+  const arrowLen = 35;
+  const maxStress = Math.max(Math.abs(d.sxp), Math.abs(d.syp), Math.abs(d.txyp), 1);
+
+  // Normal stress arrows on x-faces
+  const sxLen = (d.sxp / maxStress) * arrowLen;
+  if (Math.abs(sxLen) > 3) {
+    // Right face
+    drawArrowLine(ctx, sz, 0, sz + sxLen, 0, '#ff6b7a', 2.5);
+    // Left face
+    drawArrowLine(ctx, -sz, 0, -sz - sxLen, 0, '#ff6b7a', 2.5);
+  }
+
+  // Normal stress arrows on y-faces
+  const syLen = (d.syp / maxStress) * arrowLen;
+  if (Math.abs(syLen) > 3) {
+    // Top face
+    drawArrowLine(ctx, 0, -sz, 0, -sz - syLen, '#6ce8ff', 2.5);
+    // Bottom face
+    drawArrowLine(ctx, 0, sz, 0, sz + syLen, '#6ce8ff', 2.5);
+  }
+
+  // Shear stress arrows
+  const tLen = (d.txyp / maxStress) * arrowLen;
+  if (Math.abs(tLen) > 3) {
+    // Right face: shear in y direction
+    drawArrowLine(ctx, sz, 0, sz, -tLen, '#ffb06c', 2);
+    // Left face: opposite
+    drawArrowLine(ctx, -sz, 0, -sz, tLen, '#ffb06c', 2);
+    // Top face: shear in x direction
+    drawArrowLine(ctx, 0, -sz, tLen, -sz, '#ffb06c', 2);
+    // Bottom face: opposite
+    drawArrowLine(ctx, 0, sz, -tLen, sz, '#ffb06c', 2);
+  }
+
+  ctx.restore();
+
+  // Labels
+  ctx.font = '600 11px JetBrains Mono';
+  ctx.textAlign = 'center';
+
+  // sigma_x' label
+  const lx = (sz + arrowLen + 20) * Math.cos(-th);
+  const ly = (sz + arrowLen + 20) * Math.sin(th);
+  ctx.fillStyle = '#ff6b7a';
+  ctx.fillText("\u03c3x'=" + d.sxp.toFixed(1), lx, -ly);
+
+  // sigma_y' label
+  const lx2 = (sz + arrowLen + 20) * Math.sin(th);
+  const ly2 = (sz + arrowLen + 20) * Math.cos(th);
+  ctx.fillStyle = '#6ce8ff';
+  ctx.fillText("\u03c3y'=" + d.syp.toFixed(1), lx2, -ly2);
+
+  ctx.restore();
+}
+
+function drawArrowLine(ctx, x1, y1, x2, y2, color, lw) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len < 2) return;
+  const ux = dx / len, uy = dy / len;
+  const headLen = Math.min(8, len * 0.4);
+
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  // arrowhead
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - headLen * ux + headLen * 0.4 * uy, y2 - headLen * uy - headLen * 0.4 * ux);
+  ctx.lineTo(x2 - headLen * ux - headLen * 0.4 * uy, y2 - headLen * uy + headLen * 0.4 * ux);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+// ─── Events ───
+Object.values(sliders).forEach(s => s.addEventListener('input', update));
+window.addEventListener('resize', update);
+
+// ── Mouse interaction on Mohr's circle ──
+let isDragging = false;
+mohrCanvas.addEventListener('mousedown', (e) => { isDragging = true; });
+mohrCanvas.addEventListener('mouseup',   () => { isDragging = false; });
+mohrCanvas.addEventListener('mouseleave', () => { isDragging = false; });
+mohrCanvas.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  const rect = mohrCanvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const cx = rect.width / 2;
+  const cy = rect.height / 2;
+
+  const d = calc();
+  const tauSign = engineeringConvention ? -1 : 1;
+  const angle0 = Math.atan2(tauSign * d.txy, d.sx - d.avg);
+  const mouseAngle = Math.atan2(-(my - cy), mx - cx);
+  let theta = (angle0 - mouseAngle) / 2 * 180 / Math.PI;
+
+  // Clamp
+  while (theta > 90) theta -= 180;
+  while (theta < -90) theta += 180;
+
+  sliders.theta.value = theta.toFixed(1);
+  update();
+});
+
+// ─── Init ───
+update();
+</script>
+</body>
+</html>
